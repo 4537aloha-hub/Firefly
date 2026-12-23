@@ -9,8 +9,13 @@ export const LOCAL_COVER_PREFIX = "/images/covers/";
 /** 会话级 R2 不可用标记键名 */
 export const R2_UNAVAILABLE_SESSION_KEY = "r2_unavailable";
 
+/** 会话级按文件名/URL 记忆的图片决策表（r2 | local） */
+export const R2_IMAGE_DECISIONS_SESSION_KEY = "r2_image_decisions";
+
 /** 默认超时回退阈值（毫秒） */
 export const DEFAULT_IMAGE_FALLBACK_TIMEOUT_MS = 2000;
+
+type ImageDecision = "r2" | "local";
 
 /** 与 R2 封面一一对应的本地公共壁纸文件名 */
 const R2_MAPPED_ASSET_FILENAMES = new Set([
@@ -104,6 +109,49 @@ export function markR2Unavailable(): void {
 	}
 }
 
+function getDecisionKey(img: HTMLImageElement): string {
+	const fallbackSrc = img.dataset.fallbackSrc || "";
+	const raw = fallbackSrc || img.getAttribute("src") || "";
+	const clean = raw.split("?")[0].split("#")[0];
+	const parts = clean.split("/");
+	return parts[parts.length - 1] || clean;
+}
+
+function readDecisionMap(): Record<string, ImageDecision> {
+	try {
+		const raw = sessionStorage.getItem(R2_IMAGE_DECISIONS_SESSION_KEY);
+		if (!raw) return {};
+		const parsed = JSON.parse(raw);
+		return parsed && typeof parsed === "object" ? parsed : {};
+	} catch {
+		return {};
+	}
+}
+
+function getImageDecision(key: string): ImageDecision | null {
+	if (!key) return null;
+	const map = readDecisionMap();
+	const val = map[key];
+	return val === "r2" || val === "local" ? val : null;
+}
+
+function setImageDecision(key: string, decision: ImageDecision): void {
+	if (!key) return;
+	try {
+		const map = readDecisionMap();
+		if (map[key] === decision) return;
+		map[key] = decision;
+		sessionStorage.setItem(R2_IMAGE_DECISIONS_SESSION_KEY, JSON.stringify(map));
+	} catch {
+		// 隐私模式或存储配额异常时静默忽略
+	}
+}
+
+function markImageReady(img: HTMLImageElement): void {
+	img.dataset.r2Loaded = "true";
+	img.style.opacity = "1";
+}
+
 /**
  * 将单张 <img>（以及其所在的 <picture> 内所有 <source>）无缝切换到本地兜底资源。
  * 内置防死循环保护：同一元素只回退一次并置空 onerror。
@@ -120,6 +168,9 @@ export function applyImageFallback(
 
 	img.dataset.fallbackApplied = "true";
 	img.onerror = null;
+
+	const decisionKey = getDecisionKey(img);
+	setImageDecision(decisionKey, "local");
 
 	if (markSessionUnavailable) {
 		markR2Unavailable();
@@ -138,6 +189,17 @@ export function applyImageFallback(
 			}
 		});
 	}
+
+	// 兜底图加载完成后锁定已加载状态，避免回滑闪烁
+	img.addEventListener(
+		"load",
+		() => {
+			if (img.naturalWidth > 0) {
+				markImageReady(img);
+			}
+		},
+		{ once: true },
+	);
 
 	// 切换 img.src 到本地兜底路径
 	if (img.getAttribute("src") !== fallbackSrc) {
@@ -160,10 +222,15 @@ function clearImageTimer(img: HTMLImageElement): void {
 
 function startTimeoutWatch(img: HTMLImageElement): void {
 	if (img.dataset.fallbackApplied === "true") return;
+	if (img.dataset.r2Loaded === "true") return;
 	if (img.dataset.r2TimerStarted === "true") return;
 
-	// 已成功加载完成，直接退出
+	const decisionKey = getDecisionKey(img);
+
+	// 已成功加载完成，直接记录决策并锁定 opacity: 1
 	if (img.complete && img.naturalWidth > 0) {
+		setImageDecision(decisionKey, "r2");
+		markImageReady(img);
 		return;
 	}
 
@@ -173,8 +240,8 @@ function startTimeoutWatch(img: HTMLImageElement): void {
 		return;
 	}
 
-	// 如果当前会话已标记 R2 不可用，直接切本地，不再等待超时
-	if (isR2MarkedUnavailable()) {
+	// 如果当前会话已标记 R2 不可用，或该文件名已回退过，直接切本地不再等待
+	if (isR2MarkedUnavailable() || getImageDecision(decisionKey) === "local") {
 		applyImageFallback(img, false);
 		return;
 	}
@@ -185,6 +252,8 @@ function startTimeoutWatch(img: HTMLImageElement): void {
 	const onLoad = () => {
 		if (img.naturalWidth > 0) {
 			clearImageTimer(img);
+			setImageDecision(decisionKey, "r2");
+			markImageReady(img);
 		}
 	};
 
@@ -198,7 +267,7 @@ function startTimeoutWatch(img: HTMLImageElement): void {
 
 	const timerId = window.setTimeout(() => {
 		activeTimers.delete(img);
-		if (img.dataset.fallbackApplied === "true") return;
+		if (img.dataset.fallbackApplied === "true" || img.dataset.r2Loaded === "true") return;
 		if (!img.complete || img.naturalWidth === 0) {
 			applyImageFallback(img, true);
 		}
@@ -242,10 +311,14 @@ export function initImageFallbacks(root: ParentNode = document): void {
 	const observer = getLazyObserver();
 
 	r2Images.forEach((img) => {
-		if (img.dataset.fallbackApplied === "true") return;
+		if (img.dataset.fallbackApplied === "true" || img.dataset.r2Loaded === "true") {
+			return;
+		}
 
-		// 会话内已标记 R2 不可用：直接切换本地，无需等待 2 秒
-		if (unavailable) {
+		const decisionKey = getDecisionKey(img);
+
+		// 会话内已标记 R2 不可用或该资源已记住走本地：直接切换本地，无需等待 2 秒
+		if (unavailable || getImageDecision(decisionKey) === "local") {
 			applyImageFallback(img, false);
 			return;
 		}
@@ -256,15 +329,18 @@ export function initImageFallbacks(root: ParentNode = document): void {
 			return;
 		}
 
-		// 若已成功加载，跳过
+		// 若已成功加载，记录决策并锁定 opacity: 1，跳过后续观测
 		if (img.complete && img.naturalWidth > 0) {
+			setImageDecision(decisionKey, "r2");
+			markImageReady(img);
 			return;
 		}
 
-		// 对非懒加载图片（如 Banner / 详情页封面）直接启动超时检测；
-		// 对懒加载图片进入视口附近再启动，避免屏外未开始请求的图片误判超时
+		// 幂等保护：同一节点只观察一次，进入视口即 unobserve，绝不在离开视口时重置状态
 		const isLazy = img.getAttribute("loading") === "lazy";
 		if (isLazy && observer) {
+			if (img.dataset.r2Observed === "true") return;
+			img.dataset.r2Observed = "true";
 			observer.observe(img);
 		} else {
 			startTimeoutWatch(img);

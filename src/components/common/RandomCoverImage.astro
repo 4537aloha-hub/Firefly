@@ -20,6 +20,7 @@ interface Props {
 	basePath?: string;
 	seed?: string; // 用于生成随机图API的种子（文章slug）
 	preview?: boolean; // 是否是预览模式（文章列表页），true为预览模式（小尺寸），false为详情页（大尺寸）
+	priority?: boolean; // 是否为首屏优先封面（列表首卡/详情页主封面，避免过度延迟）
 	fallback?: string; // 图片加载失败时的备用图片
 }
 
@@ -31,6 +32,7 @@ const {
 	basePath = "/",
 	seed,
 	preview = false,
+	priority = false,
 	fallback,
 } = Astro.props;
 const className = Astro.props.class;
@@ -110,9 +112,10 @@ const getFallbackUrl = (src: string): string => {
 	return url(`/${src}`);
 };
 
-// 图片样式
-const imageClass = "w-full h-full object-cover";
+// 图片样式（加载完成后保持 opacity: 1 平滑过渡，避免回滑闪白/闪黑）
+const imageClass = "w-full h-full object-cover transition-opacity duration-300 opacity-100";
 const imageStyle = `object-position: ${position || "center"}; image-rendering: -webkit-optimize-contrast;`;
+const shouldEagerLoad = !preview || priority;
 
 // 水印配置
 const watermark = randomCoverImage.watermark;
@@ -188,7 +191,9 @@ const watermarkStyles = showWatermark
       style={imageStyle}
       width={preview ? 400 : 1200}
       height={preview ? 300 : 800}
-      loading="lazy"
+      loading={shouldEagerLoad ? "eager" : "lazy"}
+      decoding="async"
+      fetchpriority={shouldEagerLoad ? "high" : undefined}
       format="webp"
       quality={preview ? 80 : 90}
       widths={preview ? [200, 400, 600] : [800, 1200, 1600, 2000]}
@@ -236,9 +241,9 @@ const watermarkStyles = showWatermark
         preview ? 'random-cover-preview-image' : 'random-cover-full-image'
       ]}
       style={imageStyle}
-      loading={!preview && isR2Managed ? "eager" : "lazy"}
+      loading={shouldEagerLoad ? "eager" : "lazy"}
       decoding="async"
-      fetchpriority={!preview && isR2Managed ? "high" : undefined}
+      fetchpriority={shouldEagerLoad ? "high" : undefined}
       data-preview={preview ? "true" : "false"}
       data-seed={seed || ""}
       data-api-urls={allApiUrls.length > 0 ? JSON.stringify(allApiUrls) : ""}
