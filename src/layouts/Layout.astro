@@ -237,34 +237,107 @@ const bannerOffset = `${BANNER_HEIGHT_EXTEND / 2}vh`;
       const DARK_MODE = "dark";
       const SYSTEM_MODE = "system";
 
-      // 尽早注册同步图片兜底方法，避免 R2 在模块脚本加载前失败导致裂图或死循环
-      window.__fireflyImageFallback = function (img, markUnavailable) {
-        if (!img || !img.dataset) return false;
-        if (img.dataset.fallbackApplied === "true") return false;
-        const fallbackSrc = img.dataset.fallbackSrc || "";
-        if (!fallbackSrc) return false;
-        img.dataset.fallbackApplied = "true";
-        img.onerror = null;
-        if (markUnavailable !== false) {
+      // 尽早注册同步图片兜底与级联熔断方法，避免 R2 在模块脚本加载前失败导致裂图或连带重试
+      (function setupEarlyImageFallback() {
+        function extractFilename(raw) {
+          if (!raw) return "";
+          const clean = String(raw).split("?")[0].split("#")[0];
+          const parts = clean.split("/");
+          return parts[parts.length - 1] || clean;
+        }
+
+        function lockLocalSrc(rawFallback) {
+          const filename = extractFilename(rawFallback);
+          if (!filename || !rawFallback) return;
           try {
-            sessionStorage.setItem("r2_unavailable", "1");
+            const raw = sessionStorage.getItem("r2_locked_srcs");
+            const map = raw ? JSON.parse(raw) : {};
+            if (map[filename] !== rawFallback) {
+              map[filename] = rawFallback;
+              sessionStorage.setItem("r2_locked_srcs", JSON.stringify(map));
+            }
           } catch (e) {}
         }
-        const picture = img.closest ? img.closest("picture") : null;
-        if (picture) {
-          const sources = picture.querySelectorAll("source[data-fallback-srcset]");
-          sources.forEach(function (source) {
-            const fb = source.dataset.fallbackSrcset;
-            if (fb && source.srcset !== fb) {
-              source.srcset = fb;
+
+        function switchSingleImg(img) {
+          if (!img || !img.dataset) return false;
+          if (img.dataset.fallbackApplied === "true") return false;
+          const fallbackSrc = img.dataset.fallbackSrc || "";
+          if (!fallbackSrc) return false;
+          img.dataset.fallbackApplied = "true";
+          img.onerror = null;
+          lockLocalSrc(fallbackSrc);
+          const picture = img.closest ? img.closest("picture") : null;
+          if (picture) {
+            const sources = picture.querySelectorAll("source[data-fallback-srcset]");
+            sources.forEach(function (source) {
+              const fb = source.dataset.fallbackSrcset;
+              if (fb) {
+                lockLocalSrc(fb);
+                if (source.srcset !== fb) {
+                  source.srcset = fb;
+                }
+              }
+            });
+          }
+          if (img.getAttribute("src") !== fallbackSrc) {
+            img.src = fallbackSrc;
+          }
+          return true;
+        }
+
+        window.__fireflyImageFallback = function (img, triggerCircuitBreak) {
+          const changed = switchSingleImg(img);
+          if (triggerCircuitBreak !== false) {
+            try {
+              sessionStorage.setItem("r2_unavailable", "1");
+            } catch (e) {}
+            const pending = document.querySelectorAll(
+              'img[data-r2-image="true"][data-fallback-src]'
+            );
+            pending.forEach(function (el) {
+              if (el.dataset.fallbackApplied !== "true" && !(el.dataset.r2Loaded === "true" && el.complete && el.naturalWidth > 0)) {
+                switchSingleImg(el);
+              }
+            });
+          }
+          return changed;
+        };
+
+        // 若当前会话已处于 R2 熔断态，监听 DOM 插入并在第一时间把新挂载的 R2 图片直接切本地
+        let isBroken = false;
+        try {
+          isBroken = sessionStorage.getItem("r2_unavailable") === "1";
+        } catch (e) {}
+
+        if (isBroken && typeof MutationObserver !== "undefined") {
+          const earlyObserver = new MutationObserver(function (mutations) {
+            for (let i = 0; i < mutations.length; i++) {
+              const nodes = mutations[i].addedNodes;
+              for (let j = 0; j < nodes.length; j++) {
+                const node = nodes[j];
+                if (!node || node.nodeType !== 1) continue;
+                if (
+                  node.tagName === "IMG" &&
+                  node.getAttribute("data-r2-image") === "true" &&
+                  node.getAttribute("data-fallback-src")
+                ) {
+                  switchSingleImg(node);
+                } else if (node.querySelectorAll) {
+                  const imgs = node.querySelectorAll(
+                    'img[data-r2-image="true"][data-fallback-src]'
+                  );
+                  imgs.forEach(switchSingleImg);
+                }
+              }
             }
           });
+          earlyObserver.observe(document.documentElement, {
+            childList: true,
+            subtree: true,
+          });
         }
-        if (img.getAttribute("src") !== fallbackSrc) {
-          img.src = fallbackSrc;
-        }
-        return true;
-      };
+      })();
 
       // 获取存储的主题，如果没有则使用默认值
       const theme = localStorage.getItem("theme") || defaultMode;
