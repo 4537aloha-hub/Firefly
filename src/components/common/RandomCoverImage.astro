@@ -162,8 +162,8 @@ const watermarkStyles = showWatermark
 
 <div id={id} class:list={[
   className,
-  'overflow-hidden relative',
-  preview ? 'min-h-[150px] md:min-h-0' : 'min-h-[300px]'
+  'overflow-hidden relative bg-black/[0.04] dark:bg-white/[0.06]',
+  preview ? 'min-h-[150px] md:min-h-0' : 'min-h-[220px] sm:min-h-[300px] aspect-[16/9]'
 ]}> 
   <!-- 加载指示器：对所有文章封面图片显示 -->
   {randomCoverImage.enable && randomCoverImage.loading?.enable !== false && (
@@ -440,14 +440,6 @@ const watermarkStyles = showWatermark
     @media (min-width: 768px) {
       min-height: 0;
     }
-    image-rendering: -webkit-optimize-contrast !important;
-    image-rendering: auto !important;
-    transform: translateZ(0);
-    -webkit-transform: translateZ(0);
-    will-change: transform;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-    -ms-interpolation-mode: bicubic;
     object-fit: cover !important;
     max-width: 100%;
     max-height: 100%;
@@ -456,11 +448,10 @@ const watermarkStyles = showWatermark
   }
   
   img.random-cover-full-image {
-    min-height: 300px;
-    image-rendering: -webkit-optimize-contrast !important;
-    image-rendering: auto !important;
-    transform: translateZ(0);
-    -webkit-transform: translateZ(0);
+    min-height: 220px;
+    @media (min-width: 640px) {
+      min-height: 300px;
+    }
     object-fit: cover !important;
     width: 100%;
     height: 100%;

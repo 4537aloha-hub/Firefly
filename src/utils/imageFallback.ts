@@ -113,6 +113,12 @@ export function markR2Unavailable(): void {
 	} catch {
 		// 隐私模式或禁用 storage 时静默忽略
 	}
+	const ensureObserver = (
+		window as unknown as { __fireflyEnsureR2Observer?: () => void }
+	).__fireflyEnsureR2Observer;
+	if (typeof ensureObserver === "function") {
+		ensureObserver();
+	}
 }
 
 /**

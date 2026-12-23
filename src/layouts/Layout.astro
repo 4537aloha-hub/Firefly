@@ -286,31 +286,12 @@ const bannerOffset = `${BANNER_HEIGHT_EXTEND / 2}vh`;
           return true;
         }
 
-        window.__fireflyImageFallback = function (img, triggerCircuitBreak) {
-          const changed = switchSingleImg(img);
-          if (triggerCircuitBreak !== false) {
-            try {
-              sessionStorage.setItem("r2_unavailable", "1");
-            } catch (e) {}
-            const pending = document.querySelectorAll(
-              'img[data-r2-image="true"][data-fallback-src]'
-            );
-            pending.forEach(function (el) {
-              if (el.dataset.fallbackApplied !== "true" && !(el.dataset.r2Loaded === "true" && el.complete && el.naturalWidth > 0)) {
-                switchSingleImg(el);
-              }
-            });
+        let earlyObserverStarted = false;
+        function ensureCircuitMutationObserver() {
+          if (earlyObserverStarted || typeof MutationObserver === "undefined") {
+            return;
           }
-          return changed;
-        };
-
-        // 若当前会话已处于 R2 熔断态，监听 DOM 插入并在第一时间把新挂载的 R2 图片直接切本地
-        let isBroken = false;
-        try {
-          isBroken = sessionStorage.getItem("r2_unavailable") === "1";
-        } catch (e) {}
-
-        if (isBroken && typeof MutationObserver !== "undefined") {
+          earlyObserverStarted = true;
           const earlyObserver = new MutationObserver(function (mutations) {
             for (let i = 0; i < mutations.length; i++) {
               const nodes = mutations[i].addedNodes;
@@ -336,6 +317,37 @@ const bannerOffset = `${BANNER_HEIGHT_EXTEND / 2}vh`;
             childList: true,
             subtree: true,
           });
+        }
+
+        window.__fireflyEnsureR2Observer = ensureCircuitMutationObserver;
+
+        window.__fireflyImageFallback = function (img, triggerCircuitBreak) {
+          const changed = switchSingleImg(img);
+          if (triggerCircuitBreak !== false) {
+            try {
+              sessionStorage.setItem("r2_unavailable", "1");
+            } catch (e) {}
+            ensureCircuitMutationObserver();
+            const pending = document.querySelectorAll(
+              'img[data-r2-image="true"][data-fallback-src]'
+            );
+            pending.forEach(function (el) {
+              if (el.dataset.fallbackApplied !== "true" && !(el.dataset.r2Loaded === "true" && el.complete && el.naturalWidth > 0)) {
+                switchSingleImg(el);
+              }
+            });
+          }
+          return changed;
+        };
+
+        // 若当前会话已处于 R2 熔断态，立即监听 DOM 插入并在第一时间把新挂载的 R2 图片直接切本地
+        let isBroken = false;
+        try {
+          isBroken = sessionStorage.getItem("r2_unavailable") === "1";
+        } catch (e) {}
+
+        if (isBroken) {
+          ensureCircuitMutationObserver();
         }
       })();
 
