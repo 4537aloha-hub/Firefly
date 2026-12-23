@@ -64,7 +64,7 @@ export const backgroundWallpaper: BackgroundWallpaperConfig = {
 				// 桌面端原始艺术品或艺术家页面的 URL 链接
 				desktop: "https://www.pixiv.net/artworks/147646730",
 				// 移动端原始艺术品或艺术家页面的 URL 链接
-				mobile: "https://www.pixiv.net/artworks/137280941",
+				mobile: "https://www.pixiv.net/artworks/147646730",
 			},
 		},
 		// 横幅导航栏配置
