@@ -6,7 +6,7 @@ tags: [AI, 工作流, Vue3, NestJS, TypeScript, RAG]
 category: 项目
 licenseName: "CC BY-NC-SA 4.0"
 author: Aloha
-image: "https://img.aloha4537.top/article_cover/agentflow_studio.webp"
+image: ./images/article_cover_agentflow_studio.webp
 draft: false
 date: 2026-12-24 
 pubDate: 2026-12-24

@@ -1,5 +1,9 @@
 ---
 import { LQIP_PLACEHOLDERS } from "@/constants/lqip";
+import {
+	DEFAULT_IMAGE_FALLBACK_TIMEOUT_MS,
+	resolveImageFallback,
+} from "@/utils/imageFallback";
 import { assetUrl, toAvifPath } from "@/utils/url-utils";
 
 interface Props {
@@ -32,10 +36,22 @@ const position = config.position || "center";
 const zIndex = config.zIndex || -1;
 const opacity = config.opacity || 0.8;
 const blur = config.blur || 0;
-const desktopResolved = desktopSrc.startsWith("/") ? assetUrl(desktopSrc) : desktopSrc;
-const mobileResolved = mobileSrc.startsWith("/") ? assetUrl(mobileSrc) : mobileSrc;
-const desktopAvifRaw = toAvifPath(desktopSrc);
-const mobileAvifRaw = toAvifPath(mobileSrc);
+const desktopResolvedInfo = resolveImageFallback(desktopSrc);
+const mobileResolvedInfo = resolveImageFallback(mobileSrc);
+const desktopPrimary = desktopResolvedInfo.primary;
+const mobilePrimary = mobileResolvedInfo.primary;
+const desktopResolved = desktopPrimary.startsWith("/")
+	? assetUrl(desktopPrimary)
+	: desktopPrimary;
+const mobileResolved = mobilePrimary.startsWith("/")
+	? assetUrl(mobilePrimary)
+	: mobilePrimary;
+const desktopFallback = desktopResolvedInfo.fallback;
+const mobileFallback =
+	mobileResolvedInfo.fallback || desktopResolvedInfo.fallback;
+const hasR2Overlay = desktopResolvedInfo.isR2 || mobileResolvedInfo.isR2;
+const desktopAvifRaw = toAvifPath(desktopPrimary);
+const mobileAvifRaw = toAvifPath(mobilePrimary);
 const desktopAvif = desktopAvifRaw
 	? desktopAvifRaw.startsWith("/")
 		? assetUrl(desktopAvifRaw)
@@ -46,6 +62,9 @@ const mobileAvif = mobileAvifRaw
 		? assetUrl(mobileAvifRaw)
 		: mobileAvifRaw
 	: null;
+const overlayBgStyle = hasR2Overlay
+	? `z-index: ${zIndex}; opacity: ${opacity};`
+	: `z-index: ${zIndex}; opacity: ${opacity}; background-image: url('${LQIP_PLACEHOLDERS.bannerDesktop}'); background-size: cover; background-position: ${position};`;
 ---
 
 <div 
@@ -53,7 +72,7 @@ const mobileAvif = mobileAvifRaw
 		"fixed inset-0 w-full h-full overflow-hidden pointer-events-none bg-gradient-to-br from-[#dce6f7] via-[#e8eff9] to-[#d6e2f5] dark:from-[#14192b] dark:via-[#1c2640] dark:to-[#121728]",
 		className
 	].filter(Boolean)}
-	style={`z-index: ${zIndex}; opacity: ${opacity}; background-image: url('${LQIP_PLACEHOLDERS.bannerDesktop}'); background-size: cover; background-position: ${position};`}
+	style={overlayBgStyle}
 	data-overlay-wallpaper
 >
 	<picture class="block w-full h-full">
@@ -61,7 +80,11 @@ const mobileAvif = mobileAvifRaw
 			<source media="(min-width: 1024px)" srcset={desktopAvif} type="image/avif" />
 		)}
 		{desktopResolved && (
-			<source media="(min-width: 1024px)" srcset={desktopResolved} />
+			<source
+				media="(min-width: 1024px)"
+				srcset={desktopResolved}
+				data-fallback-srcset={desktopFallback || undefined}
+			/>
 		)}
 		{mobileAvif && (
 			<source srcset={mobileAvif} type="image/avif" />
@@ -71,8 +94,12 @@ const mobileAvif = mobileAvifRaw
 			alt="Blog background wallpaper"
 			loading="lazy"
 			decoding="async"
-			class="absolute inset-0 w-full h-full object-cover"
+			class="absolute inset-0 w-full h-full object-cover text-transparent"
 			style={`object-position: ${position};${blur > 0 ? ` filter: blur(${blur}px);` : ''}`}
+			data-r2-image={hasR2Overlay ? "true" : undefined}
+			data-fallback-src={mobileFallback || undefined}
+			data-fallback-timeout={hasR2Overlay ? String(DEFAULT_IMAGE_FALLBACK_TIMEOUT_MS) : undefined}
+			onerror={hasR2Overlay ? "window.__fireflyImageFallback?.(this, true)" : undefined}
 		/>
 	</picture>
 </div>

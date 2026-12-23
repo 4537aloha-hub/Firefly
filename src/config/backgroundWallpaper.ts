@@ -8,9 +8,9 @@ export const backgroundWallpaper: BackgroundWallpaperConfig = {
 	// 背景图片配置
 	src: {
 		// 桌面背景图片
-		desktop: "https://img.aloha4537.top/article_cover/layout_cover.webp",
+		desktop: "/assets/images/layout_cover.webp",
 		// 移动背景图片
-		mobile: "https://img.aloha4537.top/article_cover/mobile_layout_cover.webp",
+		mobile: "/assets/images/mobile_layout_cover.webp",
 	},
 	// Banner模式特有配置
 	banner: {

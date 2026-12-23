@@ -2,6 +2,10 @@
 import { Image } from "astro:assets";
 import * as path from "node:path";
 import { coverImageConfig } from "@/config/coverImageConfig";
+import {
+	DEFAULT_IMAGE_FALLBACK_TIMEOUT_MS,
+	resolveImageFallback,
+} from "@/utils/imageFallback";
 import { generateApiUrls } from "@/utils/image-utils";
 import { url } from "@/utils/url-utils";
 
@@ -31,18 +35,25 @@ const {
 } = Astro.props;
 const className = Astro.props.class;
 
-const isLocal = !(
-	src.startsWith("/") ||
-	src.startsWith("http") ||
-	src.startsWith("https") ||
-	src.startsWith("data:")
-);
-const isPublic = src.startsWith("/");
+// 统一解析 R2 主图床与本地 public/images/covers/ 兜底映射
+const resolvedCover = resolveImageFallback(src);
+const effectiveSrc = resolvedCover.primary || src;
+const isR2Managed = resolvedCover.isR2;
+
+const isLocal =
+	!isR2Managed &&
+	!(
+		effectiveSrc.startsWith("/") ||
+		effectiveSrc.startsWith("http") ||
+		effectiveSrc.startsWith("https") ||
+		effectiveSrc.startsWith("data:")
+	);
+const isPublic = effectiveSrc.startsWith("/");
 
 // 检查是否是随机图API（包含query参数v=）
 const isRandomApiImage =
-	(src.startsWith("http://") || src.startsWith("https://")) &&
-	src.includes("?v=");
+	(effectiveSrc.startsWith("http://") || effectiveSrc.startsWith("https://")) &&
+	effectiveSrc.includes("?v=");
 
 // TODO temporary workaround for images dynamic import
 // https://github.com/withastro/astro/issues/3373
@@ -77,7 +88,9 @@ if (
 
 // 确定fallback图片路径
 let fallbackSrc = "";
-if (isRandomApiImage) {
+if (isR2Managed) {
+	fallbackSrc = fallback || resolvedCover.fallback;
+} else if (isRandomApiImage) {
 	if (randomCoverImage.enable) {
 		fallbackSrc = fallback || randomCoverImage.fallback || "";
 	}
@@ -212,22 +225,27 @@ const watermarkStyles = showWatermark
     />
   )}
   
-  <!-- 远程图片（包括随机图API和普通远程图片） -->
+  <!-- 远程图片（包括R2图床、随机图API和普通远程图片） -->
   {!isLocal && (
     <img 
-      src={isPublic ? url(src) : src} 
+      src={isPublic ? url(effectiveSrc) : effectiveSrc} 
       alt={alt || ""} 
       class:list={[
         imageClass,
+        "text-transparent",
         preview ? 'random-cover-preview-image' : 'random-cover-full-image'
       ]}
       style={imageStyle}
-      loading="lazy"
+      loading={!preview && isR2Managed ? "eager" : "lazy"}
       decoding="async"
+      fetchpriority={!preview && isR2Managed ? "high" : undefined}
       data-preview={preview ? "true" : "false"}
       data-seed={seed || ""}
       data-api-urls={allApiUrls.length > 0 ? JSON.stringify(allApiUrls) : ""}
       data-fallback={fallbackSrc ? getFallbackUrl(fallbackSrc) : ""}
+      data-fallback-src={isR2Managed && fallbackSrc ? getFallbackUrl(fallbackSrc) : undefined}
+      data-r2-image={isR2Managed ? "true" : undefined}
+      data-fallback-timeout={isR2Managed ? String(DEFAULT_IMAGE_FALLBACK_TIMEOUT_MS) : undefined}
       data-api-index={allApiUrls.length > 0 ? "0" : ""}
       data-enable={isRandomApiImage ? (randomCoverImage.enable ? "true" : "false") : ""}
       data-need-check-fallback="true"
@@ -269,6 +287,16 @@ const watermarkStyles = showWatermark
       }
     })(this);`}
     onerror={`(function(img){
+      if (img.dataset.r2Image === 'true' && img.dataset.fallbackSrc && img.dataset.fallbackApplied !== 'true') {
+        if (typeof window.__fireflyImageFallback === 'function') {
+          window.__fireflyImageFallback(img, true);
+        } else {
+          img.dataset.fallbackApplied = 'true';
+          img.onerror = null;
+          img.src = img.dataset.fallbackSrc;
+        }
+        return;
+      }
       try {
         const apiUrls = img.dataset.apiUrls ? JSON.parse(img.dataset.apiUrls) : [];
         let currentIndex = parseInt(img.dataset.apiIndex || '0');

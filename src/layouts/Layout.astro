@@ -27,6 +27,7 @@ import {
 	getDefaultBackground,
 	isHomePage,
 } from "@/utils/layout-utils";
+import { resolveImageFallback } from "@/utils/imageFallback";
 import { assetUrl, url } from "@/utils/url-utils";
 
 import "@/styles/main.css";
@@ -71,18 +72,24 @@ const enableBanner = backgroundWallpaper.mode === "banner";
 
 // 为首屏 Banner 外链图床提取 preconnect 域名与响应式 preload URL（不产生重复请求）
 const bannerImages = enableBanner ? getBackgroundImages() : null;
-const desktopBannerPreloadUrl =
+const desktopBannerResolved =
 	bannerImages && typeof bannerImages.desktop === "string" && bannerImages.desktop
-		? bannerImages.desktop.startsWith("/")
-			? assetUrl(bannerImages.desktop)
-			: bannerImages.desktop
-		: "";
-const mobileBannerPreloadUrl =
+		? resolveImageFallback(bannerImages.desktop)
+		: { primary: "", fallback: "", isR2: false };
+const mobileBannerResolved =
 	bannerImages && typeof bannerImages.mobile === "string" && bannerImages.mobile
-		? bannerImages.mobile.startsWith("/")
-			? assetUrl(bannerImages.mobile)
-			: bannerImages.mobile
-		: desktopBannerPreloadUrl;
+		? resolveImageFallback(bannerImages.mobile)
+		: { primary: "", fallback: "", isR2: false };
+const desktopBannerPreloadUrl = desktopBannerResolved.primary
+	? desktopBannerResolved.primary.startsWith("/")
+		? assetUrl(desktopBannerResolved.primary)
+		: desktopBannerResolved.primary
+	: "";
+const mobileBannerPreloadUrl = mobileBannerResolved.primary
+	? mobileBannerResolved.primary.startsWith("/")
+		? assetUrl(mobileBannerResolved.primary)
+		: mobileBannerResolved.primary
+	: desktopBannerPreloadUrl;
 const bannerOrigins = Array.from(
 	new Set(
 		[desktopBannerPreloadUrl, mobileBannerPreloadUrl]
@@ -229,6 +236,35 @@ const bannerOffset = `${BANNER_HEIGHT_EXTEND / 2}vh`;
       const LIGHT_MODE = "light";
       const DARK_MODE = "dark";
       const SYSTEM_MODE = "system";
+
+      // 尽早注册同步图片兜底方法，避免 R2 在模块脚本加载前失败导致裂图或死循环
+      window.__fireflyImageFallback = function (img, markUnavailable) {
+        if (!img || !img.dataset) return false;
+        if (img.dataset.fallbackApplied === "true") return false;
+        const fallbackSrc = img.dataset.fallbackSrc || "";
+        if (!fallbackSrc) return false;
+        img.dataset.fallbackApplied = "true";
+        img.onerror = null;
+        if (markUnavailable !== false) {
+          try {
+            sessionStorage.setItem("r2_unavailable", "1");
+          } catch (e) {}
+        }
+        const picture = img.closest ? img.closest("picture") : null;
+        if (picture) {
+          const sources = picture.querySelectorAll("source[data-fallback-srcset]");
+          sources.forEach(function (source) {
+            const fb = source.dataset.fallbackSrcset;
+            if (fb && source.srcset !== fb) {
+              source.srcset = fb;
+            }
+          });
+        }
+        if (img.getAttribute("src") !== fallbackSrc) {
+          img.src = fallbackSrc;
+        }
+        return true;
+      };
 
       // 获取存储的主题，如果没有则使用默认值
       const theme = localStorage.getItem("theme") || defaultMode;
@@ -751,6 +787,9 @@ function disableAnimation() {
         initIconLoader();
       });
 
+      // 切页后重新初始化新文章封面的 R2 超时回退与会话级短路
+      initImageFallbacks();
+
       // 检查当前页面是否为文章页面（有TOC元素）
       const tocWrapper = document.getElementById("toc-wrapper");
       const isArticlePage = tocWrapper !== null;
@@ -1064,15 +1103,18 @@ function disableAnimation() {
   // Initialize wallpaper mode
   import { initWallpaperMode, initThemeListener } from "@/utils/setting-utils";
   import { initIconLoader } from "@/utils/icon-loader";
+  import { initImageFallbacks } from "@/utils/imageFallback";
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {
       initWallpaperMode();
       initThemeListener();
       initIconLoader();
+      initImageFallbacks();
     });
   } else {
     initWallpaperMode();
     initThemeListener();
     initIconLoader();
+    initImageFallbacks();
   }
 </script>

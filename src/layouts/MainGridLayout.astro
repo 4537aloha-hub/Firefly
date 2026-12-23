@@ -26,6 +26,10 @@ import {
 } from "@/constants/constants";
 import { getBackgroundImages, isHomePage } from "@/utils/layout-utils";
 import { LQIP_PLACEHOLDERS } from "@/constants/lqip";
+import {
+	DEFAULT_IMAGE_FALLBACK_TIMEOUT_MS,
+	resolveImageFallback,
+} from "@/utils/imageFallback";
 import { assetUrl, toAvifPath } from "@/utils/url-utils";
 import {
 	generateGridClasses,
@@ -55,23 +59,31 @@ const mobileBannerRaw =
 	typeof backgroundImages.mobile === "string"
 		? backgroundImages.mobile
 		: "";
-const desktopBannerUrl = desktopBannerRaw
-	? desktopBannerRaw.startsWith("/")
-		? assetUrl(desktopBannerRaw)
-		: desktopBannerRaw
+const desktopBannerResolved = resolveImageFallback(desktopBannerRaw);
+const mobileBannerResolved = resolveImageFallback(mobileBannerRaw);
+const desktopBannerPrimary = desktopBannerResolved.primary;
+const mobileBannerPrimary = mobileBannerResolved.primary;
+const desktopBannerUrl = desktopBannerPrimary
+	? desktopBannerPrimary.startsWith("/")
+		? assetUrl(desktopBannerPrimary)
+		: desktopBannerPrimary
 	: "";
-const mobileBannerUrl = mobileBannerRaw
-	? mobileBannerRaw.startsWith("/")
-		? assetUrl(mobileBannerRaw)
-		: mobileBannerRaw
+const mobileBannerUrl = mobileBannerPrimary
+	? mobileBannerPrimary.startsWith("/")
+		? assetUrl(mobileBannerPrimary)
+		: mobileBannerPrimary
 	: desktopBannerUrl;
-const desktopBannerAvifRaw = toAvifPath(desktopBannerRaw);
+const desktopBannerFallback = desktopBannerResolved.fallback;
+const mobileBannerFallback =
+	mobileBannerResolved.fallback || desktopBannerResolved.fallback;
+const hasR2Banner = desktopBannerResolved.isR2 || mobileBannerResolved.isR2;
+const desktopBannerAvifRaw = toAvifPath(desktopBannerPrimary);
 const desktopBannerAvifUrl = desktopBannerAvifRaw
 	? desktopBannerAvifRaw.startsWith("/")
 		? assetUrl(desktopBannerAvifRaw)
 		: desktopBannerAvifRaw
 	: null;
-const mobileBannerAvifRaw = toAvifPath(mobileBannerRaw);
+const mobileBannerAvifRaw = toAvifPath(mobileBannerPrimary);
 const mobileBannerAvifUrl = mobileBannerAvifRaw
 	? mobileBannerAvifRaw.startsWith("/")
 		? assetUrl(mobileBannerAvifRaw)
@@ -83,7 +95,9 @@ const isExternalBanner = (src: string) =>
 	src.startsWith("https://") ||
 	src.startsWith("//");
 const shouldUseLocalBannerLqip =
-	!isExternalBanner(desktopBannerRaw) && !isExternalBanner(mobileBannerRaw);
+	!hasR2Banner &&
+	!isExternalBanner(desktopBannerPrimary) &&
+	!isExternalBanner(mobileBannerPrimary);
 const bannerPlaceholderStyle = shouldUseLocalBannerLqip
 	? `background-image: url('${LQIP_PLACEHOLDERS.bannerDesktop}'); background-size: cover; background-position: ${bannerPosition};`
 	: undefined;
@@ -248,7 +262,11 @@ const navbarWidthFull = siteConfig.navbar.widthFull ?? false;
                 <source media="(min-width: 1024px)" srcset={desktopBannerAvifUrl} type="image/avif" />
             )}
             {desktopBannerUrl && (
-                <source media="(min-width: 1024px)" srcset={desktopBannerUrl} />
+                <source
+                    media="(min-width: 1024px)"
+                    srcset={desktopBannerUrl}
+                    data-fallback-srcset={desktopBannerFallback || undefined}
+                />
             )}
             {mobileBannerAvifUrl && (
                 <source srcset={mobileBannerAvifUrl} type="image/avif" />
@@ -256,11 +274,15 @@ const navbarWidthFull = siteConfig.navbar.widthFull ?? false;
             <img
                 src={mobileBannerUrl || desktopBannerUrl}
                 alt="Background image of the blog"
-                class="object-cover h-full w-full transition duration-700 opacity-100"
+                class="object-cover h-full w-full transition duration-700 opacity-100 text-transparent"
                 style={`object-position: ${bannerPosition};`}
                 loading="eager"
                 decoding="async"
                 fetchpriority="high"
+                data-r2-image={hasR2Banner ? "true" : undefined}
+                data-fallback-src={mobileBannerFallback || undefined}
+                data-fallback-timeout={hasR2Banner ? String(DEFAULT_IMAGE_FALLBACK_TIMEOUT_MS) : undefined}
+                onerror={hasR2Banner ? "window.__fireflyImageFallback?.(this, true)" : undefined}
             />
         </picture>
     </div>
