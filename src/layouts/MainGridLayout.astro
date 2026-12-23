@@ -25,6 +25,8 @@ import {
 	MAIN_PANEL_OVERLAPS_BANNER_HEIGHT,
 } from "@/constants/constants";
 import { getBackgroundImages, isHomePage } from "@/utils/layout-utils";
+import { LQIP_PLACEHOLDERS } from "@/constants/lqip";
+import { assetUrl, toAvifPath } from "@/utils/url-utils";
 import {
 	generateGridClasses,
 	generateMainContentClasses,
@@ -45,6 +47,37 @@ interface Props {
 }
 
 const backgroundImages = getBackgroundImages();
+const desktopBannerRaw =
+	typeof backgroundImages.desktop === "string"
+		? backgroundImages.desktop
+		: "";
+const mobileBannerRaw =
+	typeof backgroundImages.mobile === "string"
+		? backgroundImages.mobile
+		: "";
+const desktopBannerUrl = desktopBannerRaw
+	? desktopBannerRaw.startsWith("/")
+		? assetUrl(desktopBannerRaw)
+		: desktopBannerRaw
+	: "";
+const mobileBannerUrl = mobileBannerRaw
+	? mobileBannerRaw.startsWith("/")
+		? assetUrl(mobileBannerRaw)
+		: mobileBannerRaw
+	: desktopBannerUrl;
+const desktopBannerAvifRaw = toAvifPath(desktopBannerRaw);
+const desktopBannerAvifUrl = desktopBannerAvifRaw
+	? desktopBannerAvifRaw.startsWith("/")
+		? assetUrl(desktopBannerAvifRaw)
+		: desktopBannerAvifRaw
+	: null;
+const mobileBannerAvifRaw = toAvifPath(mobileBannerRaw);
+const mobileBannerAvifUrl = mobileBannerAvifRaw
+	? mobileBannerAvifRaw.startsWith("/")
+		? assetUrl(mobileBannerAvifRaw)
+		: mobileBannerAvifRaw
+	: null;
+const bannerPosition = backgroundWallpaper.banner?.position || "center";
 
 const {
 	title,
@@ -195,23 +228,32 @@ const navbarWidthFull = siteConfig.navbar.widthFull ?? false;
 <!-- Banner - 如果允许切换则始终渲染，否则只渲染当前模式 -->
 {(isWallpaperSwitchable || isBannerMode) && (
 <div id="banner-wrapper" class={`absolute z-10 w-full transition duration-700 overflow-hidden ${mobileNonHomeBannerClass}`} style={isWallpaperSwitchable ? `top: -${BANNER_HEIGHT_EXTEND}vh; display: none;` : `top: -${BANNER_HEIGHT_EXTEND}vh`}>
-    <!-- 背景图片显示 -->
-    <div class="relative h-full w-full">
-        <!-- Mobile: use mobile-specific image -->
-        <ImageWrapper 
-            alt="Mobile background image of the blog" 
-            class:list={["block lg:hidden object-cover h-full w-full transition duration-700 opacity-100"]}
-            src={typeof backgroundImages.mobile === 'string' ? backgroundImages.mobile : (typeof backgroundImages.desktop === 'string' ? backgroundImages.desktop : '')} 
-            position={backgroundWallpaper.banner?.position}
-        />
-        <!-- Desktop: use desktop-specific image -->
-        <ImageWrapper 
-            id="banner" 
-            alt="Desktop background image of the blog" 
-            class:list={["hidden lg:block object-cover h-full transition duration-700 opacity-100"]}
-            src={typeof backgroundImages.desktop === 'string' ? backgroundImages.desktop : (typeof backgroundImages.mobile === 'string' ? backgroundImages.mobile : '')} 
-            position={backgroundWallpaper.banner?.position}
-        />
+    <!-- 背景图片显示：使用单个响应式 <picture> 避免桌面端与移动端同时下载两张大图，并配合 LQIP 模糊占位与同色系渐变底色 -->
+    <div
+        class="relative h-full w-full bg-gradient-to-br from-[#dce6f7] via-[#e8eff9] to-[#d6e2f5] dark:from-[#14192b] dark:via-[#1c2640] dark:to-[#121728]"
+        style={`background-image: url('${LQIP_PLACEHOLDERS.bannerDesktop}'); background-size: cover; background-position: ${bannerPosition};`}
+    >
+        <div class="transition absolute inset-0 dark:bg-black/10 bg-opacity-50 pointer-events-none"></div>
+        <picture id="banner" class="block h-full w-full">
+            {desktopBannerAvifUrl && (
+                <source media="(min-width: 1024px)" srcset={desktopBannerAvifUrl} type="image/avif" />
+            )}
+            {desktopBannerUrl && (
+                <source media="(min-width: 1024px)" srcset={desktopBannerUrl} />
+            )}
+            {mobileBannerAvifUrl && (
+                <source srcset={mobileBannerAvifUrl} type="image/avif" />
+            )}
+            <img
+                src={mobileBannerUrl || desktopBannerUrl}
+                alt="Background image of the blog"
+                class="object-cover h-full w-full transition duration-700 opacity-100"
+                style={`object-position: ${bannerPosition};`}
+                loading="eager"
+                decoding="async"
+                fetchpriority="high"
+            />
+        </picture>
     </div>
     
     <!-- Home page text overlay - 始终渲染以便切换模式时控制显示 -->

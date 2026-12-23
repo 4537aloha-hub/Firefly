@@ -2,7 +2,7 @@
 import { Image } from "astro:assets";
 import * as path from "node:path";
 import type { ImageMetadata } from "astro";
-import { url } from "@/utils/url-utils";
+import { assetUrl, toAvifPath } from "@/utils/url-utils";
 
 interface Props {
 	id?: string;
@@ -11,9 +11,27 @@ interface Props {
 	alt?: string;
 	position?: string;
 	basePath?: string;
+	loading?: "eager" | "lazy";
+	decoding?: "async" | "sync" | "auto";
+	fetchpriority?: "high" | "low" | "auto";
+	avif?: boolean;
+	lqip?: string;
+	placeholderClass?: string;
 }
 
-const { id, src, alt, position = "center", basePath = "/" } = Astro.props;
+const {
+	id,
+	src,
+	alt,
+	position = "center",
+	basePath = "/",
+	loading = "lazy",
+	decoding = "async",
+	fetchpriority,
+	avif = false,
+	lqip,
+	placeholderClass = "bg-gradient-to-br from-[#dce6f7] via-[#e8eff9] to-[#d6e2f5] dark:from-[#14192b] dark:via-[#1c2640] dark:to-[#121728]",
+} = Astro.props;
 const className = Astro.props.class;
 
 const isLocal = !(
@@ -43,11 +61,55 @@ if (isLocal) {
 	img = await file();
 }
 
+const resolvedSrc = isPublic ? assetUrl(src) : src;
+const avifPath = !isLocal && avif ? toAvifPath(src) : null;
+const resolvedAvifSrc = avifPath
+	? isPublic
+		? assetUrl(avifPath)
+		: avifPath
+	: null;
+
 const imageClass = "w-full h-full object-cover";
 const imageStyle = `object-position: ${position}`;
+const containerStyle = lqip
+	? `background-image: url('${lqip}'); background-size: cover; background-position: ${position};`
+	: undefined;
 ---
-<div id={id} class:list={[className, 'overflow-hidden relative']}>
+<div id={id} class:list={[className, placeholderClass, 'overflow-hidden relative']} style={containerStyle}>
     <div class="transition absolute inset-0 dark:bg-black/10 bg-opacity-50 pointer-events-none"></div>
-    {isLocal && img && <Image src={img} alt={alt || ""} class={imageClass} style={imageStyle}/>}
-    {!isLocal && <img src={isPublic ? url(src) : src} alt={alt || ""} class={imageClass} style={imageStyle}/>}
+    {isLocal && img && (
+        <Image
+            src={img}
+            alt={alt || ""}
+            class={imageClass}
+            style={imageStyle}
+            loading={loading}
+            decoding={decoding}
+            fetchpriority={fetchpriority}
+        />
+    )}
+    {!isLocal && resolvedAvifSrc ? (
+        <picture class="block w-full h-full">
+            <source srcset={resolvedAvifSrc} type="image/avif" />
+            <img
+                src={resolvedSrc}
+                alt={alt || ""}
+                class={imageClass}
+                style={imageStyle}
+                loading={loading}
+                decoding={decoding}
+                fetchpriority={fetchpriority}
+            />
+        </picture>
+    ) : !isLocal && (
+        <img
+            src={resolvedSrc}
+            alt={alt || ""}
+            class={imageClass}
+            style={imageStyle}
+            loading={loading}
+            decoding={decoding}
+            fetchpriority={fetchpriority}
+        />
+    )}
 </div>

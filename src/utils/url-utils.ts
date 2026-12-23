@@ -62,3 +62,38 @@ export function getSearchUrl(query: string): string {
 export function url(path: string) {
 	return joinUrl("", import.meta.env.BASE_URL, path);
 }
+
+/**
+ * 静态资源 URL 解析（支持通过 PUBLIC_ASSET_BASE_URL 切换到外部 CDN / 图床 / 双线分发）
+ * - 未配置时默认走站点自身 BASE_URL，保持零改动兼容
+ * - 已是完整 URL 或 data URI 时原样返回
+ */
+export function assetUrl(path: string) {
+	if (!path) return path;
+	if (
+		path.startsWith("http://") ||
+		path.startsWith("https://") ||
+		path.startsWith("//") ||
+		path.startsWith("data:")
+	) {
+		return path;
+	}
+	const assetBase = (import.meta.env.PUBLIC_ASSET_BASE_URL || "").trim();
+	if (assetBase) {
+		const normalizedBase = assetBase.replace(/\/+$/, "");
+		const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+		return `${normalizedBase}${normalizedPath}`;
+	}
+	return url(path);
+}
+
+/**
+ * 为本地 .webp / .jpg / .jpeg / .png 资源推导同名 .avif 路径
+ */
+export function toAvifPath(path: string): string | null {
+	if (!path || path.startsWith("data:")) return null;
+	if (/\.(webp|jpe?g|png)$/i.test(path)) {
+		return path.replace(/\.(webp|jpe?g|png)$/i, ".avif");
+	}
+	return null;
+}

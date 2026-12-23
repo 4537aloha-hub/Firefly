@@ -1,0 +1,9 @@
+// 由 scripts/optimize-images.mjs（或等价 Pillow 流程）生成，用于首屏 LQIP 占位（零额外网络请求）
+export const LQIP_PLACEHOLDERS = {
+	bannerDesktop:
+		"data:image/webp;base64,UklGRrAAAABXRUJQVlA4IKQAAABwBACdASoYAA4APxl0slCspqSisAgBkCMJbACdMoBOACj2jxMwcUCAVjO+qAD+kbPTmsAwlTAnkRwRf1lKW7XoiipcDyKZtf7y19c2FhgSfywfgUBV9onZT1djoeBWDIJutCetrUuRz9B8vEYa5cgrq01VtzuJtpfXX5lrEZkvHAL/BQzZXgg2kOPjq2Cn/QzlyaLnNvDWFG4MXPf+HM8369tgAA==",
+	bannerMobile:
+		"data:image/webp;base64,UklGRvQAAABXRUJQVlA4IOgAAABQBQCdASoUABwAPxl+uVOsqCYiqAqpkCMJbACdMoABs8FKIUBrnB4HEWgomP82Cw7degAA/staFNkvHCxMk5zdxcHNAzCbSxsfBF293DhnMK/Iz8i7TdX053bhdjm0aAdmO/61eTC+xY0zNIuGzR965SBPfBz1OsIr8IftMyWmYPpbxam46QdZwE69AK6sB9f2iolOxPEvvvSTMRVRDrUEsIV9Rc9cOTb2jcO5ycvkIo2wO/Fsb52WImiSQpTFfbFT/kVLpY//Oq5HwpbGNc7IvE4Ox4y+g1Sb8TfJ90FmbbU3RMhLNzAA",
+	avatar:
+		"data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAADwAQCdASoQABAAA8BmJbACdAECjdfDC4AA7muDI7urQkF16G5Lrh9hRy/MWwAbbRJBdNY8A9scBTYG03Nv11cq5/2mlYd53FOm303ox3wV93BY+wz8n/MeAAA=",
+} as const;

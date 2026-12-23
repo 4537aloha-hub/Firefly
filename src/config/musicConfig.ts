@@ -57,8 +57,8 @@ export const musicPlayerConfig: MusicPlayerConfig = {
 		loop: "all",
 		// 播放顺序：'list'=列表顺序, 'random'=随机播放
 		order: "list",
-		// 预加载：'none'=不预加载, 'metadata'=预加载元数据, 'auto'=自动
-		preload: "auto",
+		// 预加载：'none'=不预加载（避免首屏抢拉近 10MB 音频拖慢 LCP）, 'metadata'=预加载元数据, 'auto'=自动
+		preload: "none",
 		// 默认音量 (0-1)
 		volume: 0.7,
 		// 是否互斥播放（同时只能播放一个播放器）

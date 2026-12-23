@@ -2,8 +2,8 @@
 export const fontConfig = {
 	// 是否启用自定义字体功能
 	enable: true,
-	// 是否预加载字体文件
-	preload: true,
+	// 是否预加载字体文件（全量中文字体约 1.2MB，关闭 preload 避免抢占首屏 LCP 横幅带宽，配合 swap 仍会正常加载）
+	preload: false,
 	// 当前选择的字体，支持多个字体组合
 	selected: ["youshehaoshenti"],
 

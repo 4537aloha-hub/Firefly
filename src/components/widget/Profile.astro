@@ -2,6 +2,7 @@
 import { Icon } from "astro-icon/components";
 import ImageWrapper from "@/components/common/ImageWrapper.astro";
 import { profileConfig } from "@/config/profileConfig";
+import { LQIP_PLACEHOLDERS } from "@/constants/lqip";
 import { url } from "@/utils/url-utils";
 ---
 
@@ -24,7 +25,12 @@ import { url } from "@/utils/url-utils";
     <ImageWrapper
       src={profileConfig.avatar || ""}
       alt="Profile Image of the Author"
-      class="mx-auto lg:w-full h-full lg:mt-0"
+      class="mx-auto lg:w-full h-full lg:mt-0 aspect-square"
+      loading="eager"
+      decoding="async"
+      fetchpriority="high"
+      avif={true}
+      lqip={LQIP_PLACEHOLDERS.avatar}
     />
   </a>
   <div class="px-2">

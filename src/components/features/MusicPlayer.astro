@@ -1,13 +1,13 @@
 ---
 import { musicPlayerConfig } from "@/config/musicConfig";
-import { url } from "@/utils/url-utils";
+import { assetUrl, url } from "@/utils/url-utils";
 
 const config = musicPlayerConfig;
 
-// 预先生成本地资源路径，确保在非根目录部署时也能正确加载
-const aplayerCssPath = url("/assets/css/APlayer.min.css");
-const aplayerCustomCssPath = url("/assets/css/APlayer.custom.css");
-const aplayerJsPath = url("/assets/js/APlayer.min.js");
+// 预先生成本地资源路径，确保在非根目录或外部 CDN 部署时也能正确加载
+const aplayerCssPath = assetUrl("/assets/css/APlayer.min.css");
+const aplayerCustomCssPath = assetUrl("/assets/css/APlayer.custom.css");
+const aplayerJsPath = assetUrl("/assets/js/APlayer.min.js");
 
 // MetingJS 路径处理
 // 如果配置的是相对路径（以 / 开头），使用 url() 处理以确保非根目录部署时正确
@@ -30,12 +30,12 @@ const processedLocalPlaylist =
 
 				return {
 					...song,
-					// 仅对相对路径使用 url() 处理，完整 URL 直接使用
-					url: isFullUrl(song.url) ? song.url : url(song.url),
+					// 仅对相对路径使用 assetUrl() 处理，支持切换外部 CDN 基址
+					url: isFullUrl(song.url) ? song.url : assetUrl(song.url),
 					cover: song.cover
 						? isFullUrl(song.cover)
 							? song.cover
-							: url(song.cover)
+							: assetUrl(song.cover)
 						: undefined,
 				};
 			})
@@ -44,15 +44,23 @@ const processedLocalPlaylist =
 
 {config.enable && (
   <>
-    <!-- APlayer CSS -->
+    <!-- APlayer CSS（异步非阻塞加载，避免阻塞首屏 FCP） -->
     <link
       rel="stylesheet"
       href={aplayerCssPath}
+      media="print"
+      onload="this.media='all'"
     />
     <link
       rel="stylesheet"
       href={aplayerCustomCssPath}
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link rel="stylesheet" href={aplayerCssPath} />
+      <link rel="stylesheet" href={aplayerCustomCssPath} />
+    </noscript>
 
     <!-- 音乐播放器容器 -->
     <div
