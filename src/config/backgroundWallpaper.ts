@@ -8,9 +8,9 @@ export const backgroundWallpaper: BackgroundWallpaperConfig = {
 	// 背景图片配置
 	src: {
 		// 桌面背景图片
-		desktop: "/assets/images/d1.webp",
+		desktop: "https://img.aloha4537.top/article_cover/layout_cover.webp",
 		// 移动背景图片
-		mobile: "/assets/images/m1.webp",
+		mobile: "https://img.aloha4537.top/article_cover/mobile_layout_cover.webp",
 	},
 	// Banner模式特有配置
 	banner: {
@@ -56,13 +56,13 @@ export const backgroundWallpaper: BackgroundWallpaperConfig = {
 			},
 			text: {
 				// 桌面端要显示的来源文本
-				desktop: "Pixiv - わたぐも",
+				desktop: "Pixiv - かみゆう",
 				// 移动端要显示的来源文本
 				mobile: "Pixiv - かみゆう",
 			},
 			url: {
 				// 桌面端原始艺术品或艺术家页面的 URL 链接
-				desktop: "https://www.pixiv.net/artworks/130292056",
+				desktop: "https://www.pixiv.net/artworks/147646730",
 				// 移动端原始艺术品或艺术家页面的 URL 链接
 				mobile: "https://www.pixiv.net/artworks/137280941",
 			},

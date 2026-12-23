@@ -294,8 +294,15 @@
 
 /* 移动端图片优化 */
 @media (max-width: 1023px) {
-    /* 移动端背景图片优化 */
+    /* 修复移动端未命中 lg:is-home 时 .enable-banner #banner 被 translateY(15vh) 下推且高度锁定 65vh 导致的顶部留白 */
+    #banner-wrapper:not(.mobile-hide-banner) #banner {
+        height: 100% !important;
+        transform: translateY(0) !important;
+    }
+
+    /* 移动端背景图片优化：水平居中偏上裁切，避免沿用桌面端 0% 20% 导致人物偏移 */
     #banner img {
+        object-position: center 20% !important;
         transition: transform 0.5s ease-out !important;
     }
 }

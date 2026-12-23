@@ -91,7 +91,15 @@ export function assetUrl(path: string) {
  * 为本地 .webp / .jpg / .jpeg / .png 资源推导同名 .avif 路径
  */
 export function toAvifPath(path: string): string | null {
-	if (!path || path.startsWith("data:")) return null;
+	if (
+		!path ||
+		path.startsWith("data:") ||
+		path.startsWith("http://") ||
+		path.startsWith("https://") ||
+		path.startsWith("//")
+	) {
+		return null;
+	}
 	if (/\.(webp|jpe?g|png)$/i.test(path)) {
 		return path.replace(/\.(webp|jpe?g|png)$/i, ".avif");
 	}

@@ -22,8 +22,12 @@ import {
 } from "@/constants/constants";
 import { defaultFavicons } from "@/constants/icon";
 import type { Favicon } from "@/types/config";
-import { getDefaultBackground, isHomePage } from "@/utils/layout-utils";
-import { url } from "@/utils/url-utils";
+import {
+	getBackgroundImages,
+	getDefaultBackground,
+	isHomePage,
+} from "@/utils/layout-utils";
+import { assetUrl, url } from "@/utils/url-utils";
 
 import "@/styles/main.css";
 import "@rehype-callouts-theme";
@@ -64,6 +68,35 @@ if (!banner || typeof banner !== "string" || banner.trim() === "") {
 banner = getDefaultBackground();
 
 const enableBanner = backgroundWallpaper.mode === "banner";
+
+// 为首屏 Banner 外链图床提取 preconnect 域名与响应式 preload URL（不产生重复请求）
+const bannerImages = enableBanner ? getBackgroundImages() : null;
+const desktopBannerPreloadUrl =
+	bannerImages && typeof bannerImages.desktop === "string" && bannerImages.desktop
+		? bannerImages.desktop.startsWith("/")
+			? assetUrl(bannerImages.desktop)
+			: bannerImages.desktop
+		: "";
+const mobileBannerPreloadUrl =
+	bannerImages && typeof bannerImages.mobile === "string" && bannerImages.mobile
+		? bannerImages.mobile.startsWith("/")
+			? assetUrl(bannerImages.mobile)
+			: bannerImages.mobile
+		: desktopBannerPreloadUrl;
+const bannerOrigins = Array.from(
+	new Set(
+		[desktopBannerPreloadUrl, mobileBannerPreloadUrl]
+			.map((src) => {
+				if (!src || !/^https?:\/\//i.test(src)) return "";
+				try {
+					return new URL(src).origin;
+				} catch {
+					return "";
+				}
+			})
+			.filter(Boolean),
+	),
+);
 
 let pageTitle: string;
 if (title) {
@@ -133,8 +166,38 @@ const bannerOffset = `${BANNER_HEIGHT_EXTEND / 2}vh`;
       content={description || siteConfig.description || pageTitle}
     />
 
-    <meta name="viewport" content="width=device-width" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="generator" content={Astro.generator} />
+    {
+      bannerOrigins.map((origin) => (
+        <>
+          <link rel="preconnect" href={origin} crossorigin />
+          <link rel="dns-prefetch" href={origin} />
+        </>
+      ))
+    }
+    {
+      enableBanner && desktopBannerPreloadUrl && (
+        <link
+          rel="preload"
+          as="image"
+          href={desktopBannerPreloadUrl}
+          media="(min-width: 1024px)"
+          fetchpriority="high"
+        />
+      )
+    }
+    {
+      enableBanner && isHomePageCheck && mobileBannerPreloadUrl && (
+        <link
+          rel="preload"
+          as="image"
+          href={mobileBannerPreloadUrl}
+          media="(max-width: 1023px)"
+          fetchpriority="high"
+        />
+      )
+    }
     {
       favicons.map((favicon) => (
         <link
